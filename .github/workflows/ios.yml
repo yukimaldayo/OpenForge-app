@@ -1,0 +1,41 @@
+name: Build IPA
+on: workflow_dispatch
+
+jobs:
+  ios:
+    runs-on: macos-26
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Create project
+        run: |
+          npm init -y
+          npm install @capacitor/core@8 @capacitor/ios@8
+          npm install -D @capacitor/cli@8
+          mkdir www
+          echo '<!doctype html><title>OpenForge</title>' > www/index.html
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "net.yukimal.openforge",
+            "appName": "OpenForge",
+            "webDir": "www",
+            "server": { "url": "https://openforge.f5.si/ja-jp/" }
+          }
+          EOF
+          npx cap add ios
+
+      - name: Build unsigned IPA
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          mkdir Payload
+          cp -r build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -r OpenForge.ipa Payload
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: OpenForge-ipa
+          path: OpenForge.ipa
